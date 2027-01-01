@@ -14,7 +14,7 @@ Pencere yok; görev çubuğunda simge ve sağ tık menüsü var (mavi: bekliyor,
 
 - Kurulum paketi: `paket\paketle.py <python-3.12.10-embed zip>` → `paket\cikti\Jarvis-Kurulum-<sürüm>.exe`. `paket\acici.cs` açar, `kurulum.py` kitaplık ve
   modelleri indirir, dener, kısayol ve açılış kaydı yapar (`%LOCALAPPDATA%\Jarvis`). Sürüm `JarvisKulak.cs` içindeki `AssemblyVersion`. Sınama: `<exe> <klasör> --sessiz`.
-- GitHub: https://github.com/SelcukGozu/jarvis (gizli). Yalnız kullanıcı isteyince yüklenir. Müzik, `sesim.bin`, `ayarlar.json`, modeller yüklenmez.
+- GitHub: https://github.com/SelcukGozu/jarvis (herkese açık, kullanıcı istedi 02.01.2027). Yalnız kullanıcı isteyince yüklenir. Müzik, `sesim.bin`, `ayarlar.json`, modeller yüklenmez.
 
 ## Ses ekleme
 - Piper: `.onnx` ve `.onnx.json` dosyalarını `sesler` klasörüne koy, menüden "Listeyi yenile".
