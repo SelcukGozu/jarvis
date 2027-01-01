@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+paket/cikti/
+modeller/
+veri/
+muzik/*
+!muzik/OKU.txt
+sesler/*.onnx
+sesler/*.onnx.json
+# kişisel: ses özeti, mikrofon ve ayarlar
+sesim.bin
+dinleyici.txt
+ayarlar.json
+# kurulum paketi ve derleme çıktısı Releases sayfasında
+*.exe

@@ -1,0 +1,1 @@
+Karşılamada çalacak şarkıyı buraya koy (mp3, wav, flac, ogg). Birden çok varsa rastgele biri çalar.
