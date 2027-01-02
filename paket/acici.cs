@@ -51,7 +51,8 @@ class Kurulum : Form
         yazi.SetBounds(16, 66, 448, 212); yazi.Multiline = true; yazi.ReadOnly = true; yazi.BorderStyle = BorderStyle.None;
         yazi.BackColor = Color.White; yazi.ScrollBars = ScrollBars.Vertical; yazi.TabStop = false;
         Yaz("İlk kurulumda internetten yaklaşık 4 GB iner.");
-        Yaz("Gerekenler: mikrofon ve yaklaşık 7 GB boş disk. NVIDIA ekran kartı varsa çok daha hızlı çalışır.");
+        Yaz("İstersen yapay zekâyı da (LM Studio ve model) kurar, 8 GB daha iner. Kurulu olanı yeniden indirmez.");
+        Yaz("Gerekenler: mikrofon ve 7 GB boş disk, yapay zekâyla 18 GB. NVIDIA ekran kartı varsa çok daha hızlı çalışır.");
         Yaz("Klasör: " + hedef);
         bir.SetBounds(228, 288, 114, 30); bir.Text = "Kur"; bir.Click += delegate { if (soruluyor) Yanitla("1"); else Basla(); };
         iki.SetBounds(350, 288, 114, 30); iki.Text = "Vazgeç"; iki.Click += delegate { if (soruluyor) Yanitla("2"); else Close(); };

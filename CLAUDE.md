@@ -13,7 +13,7 @@ Pencere yok; görev çubuğunda simge ve sağ tık menüsü var (mavi: bekliyor,
 - Testler: `.venv\Scripts\python -m pytest testler -q`. Sessiz deneme: `JARVIS_SESSIZ=1` ve `JarvisKulak.exe --deneme <ham ses> <özet> <günlük> [giris]`.
 
 - Kurulum paketi: `paket\paketle.py <python-3.12.10-embed zip>` → `paket\cikti\Jarvis-Kurulum-<sürüm>.exe`. `paket\acici.cs` açar, `kurulum.py` kitaplık ve
-  modelleri indirir, dener, kısayol ve açılış kaydı yapar (`%LOCALAPPDATA%\Jarvis`). Sürüm `JarvisKulak.cs` içindeki `AssemblyVersion`. Sınama: `<exe> <klasör> --sessiz`.
+  modelleri indirir, dener, LM Studio ve Gemma kurulu mu bakar (eksikse sorup kurar), kısayol ve açılış kaydı yapar (`%LOCALAPPDATA%\Jarvis`). Sürüm `JarvisKulak.cs` içindeki `AssemblyVersion`. Sınama: `<exe> <klasör> --sessiz`.
 - GitHub: https://github.com/SelcukGozu/jarvis (herkese açık, kullanıcı istedi 02.01.2027). Yalnız kullanıcı isteyince yüklenir. Müzik, `sesim.bin`, `ayarlar.json`, modeller yüklenmez.
 
 ## Ses ekleme
@@ -47,7 +47,8 @@ Pencere yok; görev çubuğunda simge ve sağ tık menüsü var (mavi: bekliyor,
   şemayı sadeleştirmek, bağlamı küçültmek, taslak model. Sessizlik eşiği (0,6 sn) kullanıcının sesi denenmeden düşürülmez.
 
 ## Durum (02.01.2027)
-- Yazıldı; 169 otomatik test geçiyor. Fable denetledi (14 bulgu), Opus düzeltti. Üretilmiş sesle baştan sona denendi.
+- Yazıldı; 174 otomatik test geçiyor. Fable denetledi (14 bulgu), Opus düzeltti. Üretilmiş sesle baştan sona denendi.
 - Süre (söz bittikten sonra): basit komut 0,2-0,3 sn; serbest soru yaklaşık 2 sn (kısa cevap hazırsa) - 4 sn (uzun cevap); model kapalıyken
   ilk soru 7-10 sn (hizmet açık; ayar kapatılırsa 11-14 sn). Yapay zekâ doğruluğu 20/20 cümle.
+- Kurulum 1.1.0: LM Studio ve modeli de kurar. Bu iki kurulum temiz bilgisayarda denenmedi (burada zaten kurulu; denetim ve indirme denendi).
 - HENÜZ DENENMEDİ: kullanıcının kendi sesi, 15 dakika video açıkken yanlış uyanma, gerçek oyunla boşaltma, oturum açılışı.

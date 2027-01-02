@@ -8,9 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -49,6 +51,10 @@ DOSYALAR = (
     Dosya("sesler/tr_TR-dfki-medium.onnx.json", PIPER, 6240, "78a1d043af1f005527a76cccdde27bd628264db66069f179631288cfc7c92094"),
     Dosya("sesler/tr_TR-dfki-medium.onnx", PIPER, 63221984, "2a1eeca0c95bbd0b941544c78f2e70403c12498f6f19a6b61c3f95aa2fed8e25"),
 )
+
+
+STUDYO = Dosya("indirilen/LM-Studio-0.4.32-3-x64.exe", "https://installers.lmstudio.ai/win32/x64/0.4.32-3/", 674773008,
+               "5c6a1f4f3e0eb59f00665c698f6d981c7048a304c0c2940a93c2d8dbbcdfc05a")
 
 
 class Olmadi(RuntimeError):
@@ -159,27 +165,92 @@ def dene() -> None:
     print("  Söz tanıma " + ("ekran kartında" if "kart" in s.stdout else "işlemcide") + " çalışıyor.")
 
 
+def _lms(*a: str, sure: int = 60, ilerleme: str = "") -> str:
+    """Çıktı boruya değil dosyaya: lms'in açtığı arka plan hizmeti boruyu elinde tutup bizi bekletebiliyor."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as g:
+        yol = Path(g) / "cikti.txt"
+        with yol.open("wb") as f:
+            p = subprocess.Popen([str(LMS), *a], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, creationflags=PENCERESIZ)
+        bitis, son = time.monotonic() + sure, ""
+        while p.poll() is None:
+            if time.monotonic() > bitis:
+                p.kill()
+                raise subprocess.TimeoutExpired("lms", sure)
+            time.sleep(0.5)
+            if ilerleme and (l := re.findall(r"(\d{1,3})(?:[.,]\d+)?\s?%", yol.read_text("utf-8", "replace")[-4000:])) and l[-1] != son:
+                son = l[-1]
+                print(f"  {ilerleme}: %{son}  (7 GB)", flush=True)
+        return yol.read_text("utf-8", "replace")
+
+
+def _modeller() -> list[str] | None:
+    """LM Studio'da kurulu modellerin adları; LM Studio yanıt vermiyorsa None (o zaman "model yok" sayılmaz)."""
+    cikti = _lms("ls", "--json")
+    try:
+        return [str(m.get("modelKey", "")).lower() for m in json.loads(cikti[cikti.index("["):])]
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _studyo_yolu() -> Path | None:
+    for d in ("LOCALAPPDATA", "ProgramFiles"):
+        y = Path(os.environ.get(d, "C:/")) / ("Programs" if d == "LOCALAPPDATA" else "") / "LM Studio" / "LM Studio.exe"
+        if y.exists():
+            return y
+    return None
+
+
+def studyoyu_kur() -> None:
+    """Resmî kurulum dosyası (özeti denetlenir) sessizce kurulur, sonra komut aracını hazırlaması için bir kez açılır."""
+    if _studyo_yolu() is None:
+        indir(STUDYO)
+        print("  LM Studio kuruluyor...", flush=True)
+        subprocess.run([str(KOK / STUDYO.yol), "/S"], timeout=900)
+        if _studyo_yolu() is None:
+            raise Olmadi("LM Studio kurulamadı")
+        shutil.rmtree((KOK / STUDYO.yol).parent, ignore_errors=True)
+    print("  LM Studio ilk kez açılıyor; penceresi açılırsa açık bırak...", flush=True)
+    subprocess.Popen([str(_studyo_yolu())], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    bitis = time.monotonic() + 180
+    while not LMS.exists():
+        if time.monotonic() > bitis:
+            raise Olmadi("LM Studio hazırlanamadı")
+        time.sleep(2)
+
+
 def yapay_zeka(sessiz: bool) -> None:
     model = json.loads((KOK / "ayarlar.json").read_text("utf-8-sig")).get("model", "google/gemma-4-12b-qat")
-    if not LMS.exists():
-        print("  LM Studio kurulu değil. Basit komutlar yine çalışır; soru sormak ve serbest konuşmak için lmstudio.ai adresinden kur,\n"
-              "  sonra bu kurulumu yeniden aç.")
-        return
-
-    def lms(*a: str, sure: int = 60) -> str:
-        return subprocess.run([str(LMS), *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True,
-                              encoding="utf-8", errors="replace", timeout=sure, creationflags=PENCERESIZ).stdout
     try:
-        if model in lms("ls", "--json"):
-            print("  Yapay zekâ modeli: hazır")
-        elif sor("Yapay zekâ modeli insin mi? (7 GB)", "İndir", "Sonra", sessiz):
-            print("  Model iniyor, 7 GB olduğu için uzun sürebilir...", flush=True)
-            lms("get", model, "--yes", sure=6 * 3600)
-            print("  Yapay zekâ modeli: " + ("indi" if model in lms("ls", "--json") else "inemedi, LM Studio içinden elle indirebilirsin"))
-        else:
-            print("  Yapay zekâ modeli yok: basit komutlar çalışır. Modeli sonra bu kurulumu yeniden açıp indirebilirsin.")
-    except (OSError, subprocess.SubprocessError):
-        print("  LM Studio yanıt vermedi. Basit komutlar çalışır; modeli LM Studio içinden indirebilirsin: " + model)
+        var = _modeller() if LMS.exists() else []
+        if var is None:
+            raise Olmadi("LM Studio yanıt vermedi")
+        print("  LM Studio: " + ("kurulu" if LMS.exists() or _studyo_yolu() else "kurulu değil"))
+        if model.lower() in var:
+            print("  Yapay zekâ modeli: zaten kurulu, yeniden indirilmeyecek")
+            return
+        print("  Yapay zekâ modeli: kurulu değil\n  Serbest soru sormak için gerekir, 16 GB bellekli ekran kartı önerilir. Basit komutlar onsuz da çalışır.")
+        if not sor("Yapay zekâ da kurulsun mu? (LM Studio ve model, yaklaşık 8 GB)", "Kur", "Şimdi değil", sessiz):
+            print("  Atlandı. Sonra istersen bu kurulumu yeniden aç.")
+            return
+        if shutil.disk_usage(Path.home()).free < 11e9:
+            raise Olmadi("Diskte yer yetmiyor, 11 GB boş yer gerekiyor")
+        if not LMS.exists():
+            studyoyu_kur()
+        for _ in range(12):  # yeni açılan LM Studio'nun hazır olması sürebilir
+            if (var := _modeller()) is not None:
+                break
+            time.sleep(5)
+        if var is None:
+            raise Olmadi("LM Studio yanıt vermedi")
+        if model.lower() not in var:
+            print("  Model iniyor (7 GB), uzun sürebilir...", flush=True)
+            _lms("get", model, "--yes", sure=6 * 3600, ilerleme="Yapay zekâ modeli")
+            if model.lower() not in (_modeller() or []):
+                raise Olmadi("Model inemedi")
+        print("  Yapay zekâ modeli: kuruldu")
+    except (Olmadi, OSError, subprocess.SubprocessError) as e:  # yapay zekâ olmasa da Jarvis basit komutlarla kurulmuş olur
+        print(f"  Yapay zekâ kurulamadı: {e if isinstance(e, Olmadi) else type(e).__name__}.\n"
+              f"  Basit komutlar yine çalışır. Bu kurulumu yeniden açabilir ya da modeli LM Studio'dan indirebilirsin: {model}")
 
 
 def _kisayol() -> Path:

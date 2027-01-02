@@ -649,3 +649,63 @@ def test_muzik_suresi_kesin_sinirli():
 
 def test_karsilama_20_saniye():
     assert json.loads((ayar.KOK / "ayarlar.varsayilan.json").read_text(encoding="utf-8"))["karsilama"]["muzik_suresi_sn"] == 20
+
+
+# ---- kurulum: yapay zekâ adımı ----
+MODEL = "google/gemma-4-12b-qat"
+
+
+@pytest.fixture
+def kurulum_(tmp_path, monkeypatch):
+    """Sahte LM Studio: hiçbir şey indirilmez, kurulmaz. `olay` yapılanları tutar."""
+    import kurulum
+    (tmp_path / "ayarlar.json").write_text("{}", "utf-8")
+    monkeypatch.setattr(kurulum, "KOK", tmp_path)
+    monkeypatch.setattr(kurulum, "LMS", tmp_path / "lms.exe")
+    monkeypatch.setattr(kurulum.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(kurulum, "_studyo_yolu", lambda: None)
+    kurulum.olay, kurulum.modeller, kurulum.yanit = [], [], True
+
+    def lms(*a, sure=60, ilerleme=""):
+        kurulum.olay.append(a[0])
+        if a[0] == "get":
+            kurulum.modeller = [*(kurulum.modeller or []), a[1]]
+        return "bağlanamadı" if kurulum.modeller is None else json.dumps([{"modelKey": m} for m in kurulum.modeller])
+
+    monkeypatch.setattr(kurulum, "_lms", lms)
+    monkeypatch.setattr(kurulum, "sor", lambda *a: kurulum.olay.append("sor") or kurulum.yanit)
+    monkeypatch.setattr(kurulum, "studyoyu_kur", lambda: kurulum.olay.append("kur") or kurulum.LMS.touch())
+    monkeypatch.setattr(kurulum.shutil, "disk_usage", lambda _y: type("D", (), {"free": 50e9}))
+    return kurulum
+
+
+def test_kurulum_model_varsa_sormaz_indirmez(kurulum_):
+    kurulum_.LMS.touch()
+    kurulum_.modeller = [MODEL]
+    kurulum_.yapay_zeka(False)
+    assert kurulum_.olay == ["ls"]
+
+
+def test_kurulum_studyo_var_model_yoksa_yalniz_modeli_indirir(kurulum_):
+    kurulum_.LMS.touch()
+    kurulum_.yapay_zeka(False)
+    assert "kur" not in kurulum_.olay and kurulum_.olay.count("get") == 1
+
+
+def test_kurulum_ikisi_de_yoksa_ikisini_de_kurar(kurulum_, capsys):
+    kurulum_.yapay_zeka(False)
+    assert kurulum_.olay.index("sor") < kurulum_.olay.index("kur") < kurulum_.olay.index("get")
+    assert "modeli: kuruldu" in capsys.readouterr().out
+
+
+def test_kurulum_istenmezse_bir_sey_kurmaz(kurulum_):
+    kurulum_.yanit = False
+    kurulum_.yapay_zeka(False)
+    assert kurulum_.olay == ["sor"]
+
+
+def test_kurulum_studyo_yanit_vermezse_indirmez(kurulum_, capsys):
+    kurulum_.LMS.touch()
+    kurulum_.modeller = None
+    kurulum_.yapay_zeka(False)
+    assert kurulum_.olay == ["ls"] and "yanıt vermedi" in capsys.readouterr().out
